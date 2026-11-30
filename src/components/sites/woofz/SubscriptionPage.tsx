@@ -1,26 +1,128 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { PLANS, PlanOption, TRAINERS, TESTIMONIALS } from "./types";
 import { CheckoutModal } from "./CheckoutModal";
-import { Star, ShieldCheck, Lock, Mail, ArrowRight, Check } from "lucide-react";
+import { Star, ShieldCheck, Lock, Mail, ArrowRight, Check, Sparkles, AlertTriangle, Target } from "lucide-react";
+
+interface PersonalizedData {
+  dogName: string;
+  lifeStage: string;
+  size: string;
+  pains: string[];
+  trainingTime: string;
+  commands: string;
+}
+
+const noopSubscribe = () => () => {};
+
+function getStoredDogInfo(uuid: string): PersonalizedData {
+  const fallback: PersonalizedData = {
+    dogName: "seu cão",
+    lifeStage: "Jovem",
+    size: "Médio",
+    pains: ["Puxar a guia", "Latidos excessivos"],
+    trainingTime: "15 min/dia",
+    commands: "Comandos básicos",
+  };
+  if (typeof window === "undefined") return fallback;
+  try {
+    const rawAnswers = sessionStorage.getItem(`k9_answers_${uuid}`) || sessionStorage.getItem(`k9:k9-lead-quiz:${uuid}`);
+    if (!rawAnswers) return fallback;
+    const parsed = JSON.parse(rawAnswers);
+    const ans = parsed.answers || parsed;
+    
+    const dogName = typeof ans["dog-name"] === "string" && ans["dog-name"].trim() ? ans["dog-name"].trim() : "seu cão";
+    
+    const stageMap: Record<string, string> = {
+      puppy: "Filhote (até 6m)",
+      young: "Jovem (6m a 2 anos)",
+      adult: "Adulto (2 a 7 anos)",
+      senior: "Sênior (+7 anos)",
+    };
+    const stage = typeof ans["life-stage"] === "string" ? stageMap[ans["life-stage"]] || ans["life-stage"] : "Jovem";
+
+    const sizeMap: Record<string, string> = {
+      small: "Pequeno (até 10kg)",
+      medium: "Médio (10 a 25kg)",
+      large: "Grande (+25kg)",
+    };
+    const size = typeof ans["size"] === "string" ? sizeMap[ans["size"]] || ans["size"] : "Médio";
+
+    const painMap: Record<string, string> = {
+      "leash-pulling": "Puxar a guia",
+      "excessive-barking": "Latidos excessivos",
+      "potty-issues": "Xixi e cocô fora do lugar",
+      "biting-chewing": "Mordidas e destruição",
+      "separation-anxiety": "Ansiedade de separação",
+      "jumping-guests": "Pular nas visitas",
+    };
+    const rawPains = ans["pains"] || ans["behaviors"] || [];
+    const pains = Array.isArray(rawPains)
+      ? rawPains.map((p: string) => painMap[p] || p)
+      : ["Latidos excessivos", "Puxar a guia"];
+
+    const timeVal = ans["time"];
+    const trainingTime = timeVal ? `${timeVal} min/dia` : "15 min/dia";
+
+    return {
+      dogName,
+      lifeStage: stage,
+      size,
+      pains: pains.length > 0 ? pains : ["Puxar a guia", "Latidos excessivos"],
+      trainingTime,
+      commands: ans["commands"] ? "Iniciante a Intermediário" : "Iniciante",
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 export const SubscriptionPage: React.FC = () => {
-  const [selectedPlan, setSelectedPlan] = useState<PlanOption>(PLANS[1]); // default to 4-week popular
-  const [agreedToTerms, setAgreedToTerms] = useState(true);
+  const [selectedPlan, setSelectedPlan] = useState<PlanOption>(PLANS[1]);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [activeTrainerIndex, setActiveTrainerIndex] = useState(0);
 
-  // 10 minutes countdown timer
+  const searchParams = useSearchParams();
+  const uuid = searchParams ? searchParams.get("uuid") ?? "default" : "default";
+
+  // Hydration-safe initial state
+  const isClient = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const dogInfo = isClient ? getStoredDogInfo(uuid) : {
+    dogName: "seu cão",
+    lifeStage: "Jovem",
+    size: "Médio",
+    pains: ["Puxar a guia", "Latidos excessivos"],
+    trainingTime: "15 min/dia",
+    commands: "Comandos básicos",
+  };
+
+  // Temporizador persistente no storage (não reinicia a cada F5)
   const [timeLeft, setTimeLeft] = useState(600);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+    if (typeof window === "undefined") return;
+    const TIMER_KEY = `k9_offer_expires_${uuid}`;
+    let expiry = Number(localStorage.getItem(TIMER_KEY));
+    const now = Date.now();
+
+    if (!expiry || expiry < now) {
+      expiry = now + 10 * 60 * 1000; // 10 minutos a partir de agora
+      localStorage.setItem(TIMER_KEY, String(expiry));
+    }
+
+    const updateTimer = () => {
+      const remaining = Math.max(0, Math.floor((expiry - Date.now()) / 1000));
+      setTimeLeft(remaining);
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [uuid]);
 
   const formatTimer = (seconds: number) => {
     const m = Math.floor(seconds / 60)
@@ -123,31 +225,64 @@ export const SubscriptionPage: React.FC = () => {
           </p>
         </section>
 
-        {/* 3. Personalized K9 Challenge Ready Card */}
+        {/* 3. Personalized K9 Challenge Ready Card com dados reais do cão */}
         <section className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <span className="bg-emerald-100 text-[#137230] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
+              <Sparkles className="w-3.5 h-3.5" /> Plano Individual K9
+            </span>
+          </div>
+
           <h2 className="text-xl sm:text-2xl font-black text-[#1E201F] text-center leading-tight">
-            O seu desafio personalizado de disciplina K9 está pronto!
+            O plano personalizado para <span className="text-[#137230]">{dogInfo.dogName}</span> está pronto!
           </h2>
 
-          <div className="grid grid-cols-2 gap-3 pt-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center">
+            <div className="bg-gray-50 border border-gray-100 rounded-xl p-2.5">
+              <span className="text-[11px] font-bold text-gray-500 uppercase">Porte</span>
+              <p className="text-xs font-black text-[#1E201F] mt-0.5">{dogInfo.size}</p>
+            </div>
+            <div className="bg-gray-50 border border-gray-100 rounded-xl p-2.5">
+              <span className="text-[11px] font-bold text-gray-500 uppercase">Fase</span>
+              <p className="text-xs font-black text-[#1E201F] mt-0.5">{dogInfo.lifeStage}</p>
+            </div>
+            <div className="bg-gray-50 border border-gray-100 rounded-xl p-2.5">
+              <span className="text-[11px] font-bold text-gray-500 uppercase">Rotina</span>
+              <p className="text-xs font-black text-[#137230] mt-0.5">{dogInfo.trainingTime}</p>
+            </div>
+            <div className="bg-gray-50 border border-gray-100 rounded-xl p-2.5">
+              <span className="text-[11px] font-bold text-gray-500 uppercase">Nível</span>
+              <p className="text-xs font-black text-[#1E201F] mt-0.5">{dogInfo.commands}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
             <div className="bg-emerald-50/60 border border-emerald-100 rounded-2xl p-4 flex flex-col justify-between">
               <div>
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
-                  Objetivo:
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1 flex items-center gap-1">
+                  <Target className="w-3.5 h-3.5 text-[#137230]" /> Objetivo do Treinamento:
                 </h4>
-                <p className="text-sm font-bold text-[#1E201F]">Cão disciplinado e obediente</p>
+                <p className="text-sm font-bold text-[#1E201F]">
+                  Cão focado, obediente e calmo na guia e em casa
+                </p>
               </div>
-              <span className="text-2xl mt-2">🎯</span>
+              <span className="text-xs text-emerald-800 font-semibold mt-2">
+                Metodologia K9 com reforço positivo
+              </span>
             </div>
 
             <div className="bg-amber-50/60 border border-amber-100 rounded-2xl p-4 flex flex-col justify-between">
               <div>
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
-                  Principais preocupações:
+                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1 flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Dificuldades Prioritárias:
                 </h4>
-                <p className="text-sm font-bold text-[#1E201F]">Latidos, Puxar a trela</p>
+                <p className="text-sm font-bold text-[#1E201F]">
+                  {dogInfo.pains.join(", ")}
+                </p>
               </div>
-              <span className="text-2xl mt-2">⚠️</span>
+              <span className="text-xs text-amber-800 font-semibold mt-2">
+                Módulos direcionados para essas causas
+              </span>
             </div>
           </div>
         </section>

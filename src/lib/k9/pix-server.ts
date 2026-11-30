@@ -1,5 +1,4 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { K9_FUNNEL } from '@/config/k9-funnel';
 
 export type PixStatus = 'pending' | 'approved' | 'expired' | 'cancelled';
 
@@ -22,16 +21,14 @@ export class CheckoutError extends Error {
   }
 }
 
-/** Preço dos planos do paywall (em USD no clone) convertidos para BRL */
-export const PLANS_PRICING: Record<string, { originalUSD: number; promoUSD: number }> = {
-  // IDs do paywall estático clonado (SubscriptionPage / types.ts)
-  plan_1w: { originalUSD: 17.77, promoUSD: 6.93 },
-  plan_4w: { originalUSD: 38.95, promoUSD: 15.19 },
-  plan_12w: { originalUSD: 94.85, promoUSD: 36.99 },
-  // IDs alternativos com hífen
-  'plan-1w': { originalUSD: 17.77, promoUSD: 6.93 },
-  'plan-4w': { originalUSD: 38.95, promoUSD: 15.19 },
-  'plan-12w': { originalUSD: 94.85, promoUSD: 36.99 },
+/** Preço dos planos do paywall diretamente em BRL (centavos) */
+export const PLANS_PRICING: Record<string, { originalCents: number; promoCents: number }> = {
+  plan_1w: { originalCents: 6790, promoCents: 2990 },
+  plan_4w: { originalCents: 14790, promoCents: 6790 },
+  plan_12w: { originalCents: 29700, promoCents: 14700 },
+  'plan-1w': { originalCents: 6790, promoCents: 2990 },
+  'plan-4w': { originalCents: 14790, promoCents: 6790 },
+  'plan-12w': { originalCents: 29700, promoCents: 14700 },
 };
 
 export const COUPON_CONFIG = {
@@ -39,23 +36,17 @@ export const COUPON_CONFIG = {
   expiresAt: '2026-12-31T23:59:59Z',
 };
 
-/** Preço SEMPRE calculado no servidor a partir do planId + cupom. */
+/** Preço SEMPRE calculado no servidor a partir do planId + cupom em BRL. */
 export function computeAmountCents(planId: string, cupom?: string): number {
   const pricing = PLANS_PRICING[planId];
   if (!pricing) throw new CheckoutError('Plano inválido.', 400);
 
-  let usd = pricing.originalUSD;
-  // Se houver cupom válido (ou se for o fluxo promocional padrão com cupom 'special61_nov26')
   if (cupom) {
     if (cupom !== COUPON_CONFIG.code) throw new CheckoutError('Cupom inválido.', 400);
     if (Date.now() > new Date(COUPON_CONFIG.expiresAt).getTime()) throw new CheckoutError('Cupom expirado.', 400);
-    usd = pricing.promoUSD;
-  } else {
-    // Por padrão nos botões de paywall do clone, o preço promocional já é o padrão
-    usd = pricing.promoUSD;
+    return pricing.promoCents;
   }
-
-  return Math.round(usd * K9_FUNNEL.usdToBrlRate * 100);
+  return pricing.promoCents;
 }
 
 /* ---------- Gateway (adaptador) ---------- */

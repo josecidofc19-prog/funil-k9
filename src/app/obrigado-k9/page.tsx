@@ -17,13 +17,13 @@ export default async function ObrigadoK9({
 
   const paymentId = typeof sp.paymentId === 'string' ? sp.paymentId : (typeof sp.payment_id === 'string' ? sp.payment_id : undefined);
 
-  // Consulta o status no servidor se paymentId foi fornecido
-  let isApproved = true;
+  // Consulta o status no servidor: se não houver paymentId válido ou se não estiver aprovado, bloqueia
+  let isApproved = false;
 
   if (paymentId) {
     const charge = await pixGateway.get(paymentId);
-    if (charge) {
-      isApproved = charge.status === 'approved';
+    if (charge && charge.status === 'approved') {
+      isApproved = true;
     }
   }
 

@@ -27,34 +27,38 @@ export interface PlanOption {
   promoLabel: string;
   isPopular?: boolean;
   periodText: string;
+  amountCents: number;
 }
 
 export const PLANS: PlanOption[] = [
   {
     id: "plan_1w",
-    title: "Plano inicial de 1 semanas",
+    title: "Plano inicial de 1 semana",
     subtitle: "depois, plano de 4 semanas",
-    originalPrice: "$17.77",
-    promoPrice: "$6.93",
-    promoLabel: "Primeiras semana por $6.93",
-    periodText: "1 semana"
+    originalPrice: "R$ 67,90",
+    promoPrice: "R$ 29,90",
+    promoLabel: "Primeira semana por R$ 29,90",
+    periodText: "1 semana",
+    amountCents: 2990
   },
   {
     id: "plan_4w",
-    title: "Plano de 4 semana(s)",
-    originalPrice: "$38.95",
-    promoPrice: "$15.19",
-    promoLabel: "Primeiras 4 semanas por $15.19",
+    title: "Plano de 4 semanas",
+    originalPrice: "R$ 147,90",
+    promoPrice: "R$ 67,90",
+    promoLabel: "Primeiras 4 semanas por R$ 67,90",
     isPopular: true,
-    periodText: "4 semanas"
+    periodText: "4 semanas",
+    amountCents: 6790
   },
   {
     id: "plan_12w",
-    title: "Plano de 12 semana(s)",
-    originalPrice: "$94.85",
-    promoPrice: "$36.99",
-    promoLabel: "Primeiras 12 semanas por $36.99",
-    periodText: "12 semanas"
+    title: "Plano de 12 semanas",
+    originalPrice: "R$ 297,00",
+    promoPrice: "R$ 147,00",
+    promoLabel: "Primeiras 12 semanas por R$ 147,00",
+    periodText: "12 semanas",
+    amountCents: 14700
   }
 ];
 
