@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Check, Copy, Loader2, TriangleAlert } from 'lucide-react';
-import type { LeadData } from '@/lib/k9/schemas';
 import { formatBRL, formatClock } from '@/lib/k9/utils';
 
 interface Charge {
@@ -20,52 +19,46 @@ type Status = 'creating' | 'waiting' | 'expired' | 'approved' | 'error';
 
 interface Props {
   planId: string;
-  lead?: LeadData;
+  leadId: string;
   params: Record<string, string>;
   queryString: string;
 }
 
 const POLL_MS = 3500;
 
-export function PixPayment({ planId, lead, params, queryString }: Props) {
+export function PixPayment({ planId, leadId, params, queryString }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState<Status>('creating');
   const [charge, setCharge] = useState<Charge | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [attempt, setAttempt] = useState(0);
+  const attemptStorageKey = `smartdog:pix-attempt:${leadId}:${planId}`;
+  const [attempt, setAttempt] = useState(() => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      const rawAttempt = sessionStorage.getItem(`smartdog:pix-attempt:${leadId}:${planId}`);
+      const parsed = rawAttempt === null ? 0 : Number.parseInt(rawAttempt, 10);
+      if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 100) {
+        return parsed;
+      }
+    } catch {
+      // Ignora erro
+    }
+    return 0;
+  });
 
   // Cria a cobrança (o valor é calculado exclusivamente no servidor)
   useEffect(() => {
     let cancelled = false;
-    
-    // Recupera lead do sessionStorage se não veio via props
-    let effectiveLead = lead;
-    if (!effectiveLead && typeof window !== 'undefined') {
-      try {
-        const uuid = params.uuid ?? 'default';
-        const savedLead = sessionStorage.getItem(`k9:lead:${uuid}`);
-        if (savedLead) effectiveLead = JSON.parse(savedLead);
-      } catch {
-        // ignora
-      }
-    }
-    if (!effectiveLead) {
-      effectiveLead = {
-        name: 'Cliente K9',
-        email: 'contato@exemplo.com',
-        phone: '11999999999',
-      };
-    }
 
     fetch('/api/checkout/pix', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         planId,
-        cupom: 'special61_nov26',
-        lead: effectiveLead,
+        leadId,
+        idempotencyKey: `smartdog-${leadId}-${planId}-${attempt}`, 
         params,
       }),
     })
@@ -88,8 +81,7 @@ export function PixPayment({ planId, lead, params, queryString }: Props) {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planId, attempt]);
+  }, [planId, leadId, attempt, params]);
 
   // Contador até expiresAt
   useEffect(() => {
@@ -97,7 +89,7 @@ export function PixPayment({ planId, lead, params, queryString }: Props) {
     const t = setInterval(() => {
       const n = Date.now();
       setNow(n);
-      if (n >= new Date(charge.expiresAt).getTime()) setStatus('expired');
+      // A expiração é confirmada pelo servidor/provedor; o relógio do navegador não muda o status do pagamento.
     }, 1000);
     return () => clearInterval(t);
   }, [status, charge]);
@@ -132,11 +124,21 @@ export function PixPayment({ planId, lead, params, queryString }: Props) {
   }, [status, charge, queryString, router]);
 
   const regenerate = useCallback(() => {
+    // Em erro/rede, mantém a mesma chave para uma tentativa repetida não criar
+    // uma segunda cobrança. Só gera uma nova chave quando o Pix expirou.
+    if (status === 'expired') {
+      const nextAttempt = attempt + 1;
+      try {
+        sessionStorage.setItem(attemptStorageKey, String(nextAttempt));
+      } catch {
+        // A tentativa ainda pode continuar nesta montagem, mas a persistência local falhou.
+      }
+      setAttempt(nextAttempt);
+    }
     setCharge(null);
     setStatus('creating');
     setCopied(false);
-    setAttempt((a) => a + 1);
-  }, []);
+  }, [status, attempt, attemptStorageKey]);
 
   const copy = async () => {
     if (!charge) return;
@@ -155,7 +157,7 @@ export function PixPayment({ planId, lead, params, queryString }: Props) {
     return (
       <div className="flex flex-col items-center justify-center py-10 text-center">
         <Loader2 className="h-8 w-8 animate-spin text-[#137230]" />
-        <p className="mt-3 text-sm font-semibold text-[#4A3532]">Gerando código Pix seguro...</p>
+        <p className="mt-3 text-sm font-semibold text-[#4A3532]">Gerando código Pix...</p>
       </div>
     );
   }
@@ -246,9 +248,26 @@ export function PixPayment({ planId, lead, params, queryString }: Props) {
       </button>
 
       <p className="text-xs text-[#4A3532]/70">
-        Aguardando pagamento... · Expira em{' '}
+        {remainingSeconds === 0 ? 'Verificando status do Pix... · Prazo exibido: ' : 'Aguardando pagamento... · Expira em '}
         <span className="font-mono font-bold text-[#1E201F]">{formatClock(remainingSeconds)}</span>
       </p>
+
+      {process.env.NODE_ENV !== 'production' && charge && (
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await fetch(`/api/checkout/pix/${charge.paymentId}`, { method: 'POST' });
+              setStatus('approved');
+            } catch {
+              /* ignore */
+            }
+          }}
+          className="mt-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg px-3 py-1.5 transition cursor-pointer"
+        >
+          ⚡ Simular Aprovação de Teste (Ambiente Local)
+        </button>
+      )}
     </div>
   );
 }

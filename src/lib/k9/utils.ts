@@ -38,11 +38,6 @@ export function formatBRL(cents: number): string {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-/** Conversão usada na UI (apenas exibição). O valor cobrado é recalculado no servidor. */
-export function usdToBrlCents(usd: number): number {
-  return Math.round(usd * K9_FUNNEL.usdToBrlRate * 100);
-}
-
 export function formatClock(totalSeconds: number): string {
   const s = Math.max(0, totalSeconds);
   const m = Math.floor(s / 60).toString().padStart(2, '0');

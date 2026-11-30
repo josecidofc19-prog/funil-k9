@@ -3,9 +3,12 @@
 import React, { useState, Suspense } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { ShieldCheck, Lock, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { PixPayment } from "@/components/sites/woofz/PixPayment";
 import { formatBRL } from "@/lib/k9/utils";
+import { getK9Plan } from "@/config/k9-pricing";
+import { registerCheckoutLead } from "@/lib/k9/lead-client";
+import type { CheckoutAttribution } from "@/lib/k9/schemas";
 
 function getInitialLead(uuid: string) {
   if (typeof window === "undefined") return { name: "", email: "", phone: "" };
@@ -28,7 +31,7 @@ function getInitialLead(uuid: string) {
 function SmartDogCheckoutInner() {
   const searchParams = useSearchParams();
   const uuid = searchParams ? searchParams.get("uuid") ?? "default" : "default";
-  const planId = searchParams ? searchParams.get("plan") ?? "plan_4w" : "plan_4w";
+  const requestedPlanId = searchParams ? searchParams.get("plan") ?? "plan_4w" : "plan_4w";
 
   const queryString = searchParams ? searchParams.toString() : "";
   const params: Record<string, string> = {};
@@ -38,14 +41,14 @@ function SmartDogCheckoutInner() {
     });
   }
 
-  // Preço do plano selecionado
-  const planPrices: Record<string, { title: string; priceCents: number; oldPriceCents: number }> = {
-    plan_1w: { title: "Plano Inicial K9 (1 semana)", priceCents: 2990, oldPriceCents: 6790 },
-    plan_4w: { title: "SmartDog K9 Completo (4 semanas)", priceCents: 1199, oldPriceCents: 6790 }, // R$ 11,99 de oferta especial conforme referência
-    plan_12w: { title: "Transformação Total K9 (12 semanas)", priceCents: 14700, oldPriceCents: 29700 },
+  // Fonte única de preços compartilhada com o checkout principal.
+  // Canonicaliza o ID exibido e enviado ao endpoint para evitar divergência.
+  const plan = getK9Plan(requestedPlanId) ?? getK9Plan("plan_4w")!;
+  const planId = plan.id;
+  const selectedPlan = {
+    title: plan.title,
+    priceCents: plan.priceCents,
   };
-
-  const selectedPlan = planPrices[planId] || planPrices["plan_4w"];
 
   // Formulário de Identificação inicializado com dados do lead
   const initialLead = getInitialLead(uuid);
@@ -53,6 +56,9 @@ function SmartDogCheckoutInner() {
   const [customerEmail, setCustomerEmail] = useState(initialLead.email);
   const [customerPhone, setCustomerPhone] = useState(initialLead.phone);
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [leadId, setLeadId] = useState<string | null>(null);
+  const [isSavingLead, setIsSavingLead] = useState(false);
+  const [leadError, setLeadError] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const formatPhone = (val: string) => {
@@ -62,7 +68,7 @@ function SmartDogCheckoutInner() {
     return raw;
   };
 
-  const handleStartPayment = (e: React.FormEvent) => {
+  const handleStartPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!customerName.trim() || customerName.trim().length < 2) {
@@ -71,36 +77,39 @@ function SmartDogCheckoutInner() {
     if (!customerEmail.trim() || !customerEmail.includes("@")) {
       errs.email = "Informe um e-mail válido.";
     }
-    if (!customerPhone.replace(/\D/g, "") || customerPhone.replace(/\D/g, "").length < 10) {
-      errs.phone = "Informe um WhatsApp válido com DDD.";
-    }
-
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
       return;
     }
 
     setErrors({});
-    // Salva lead para o pagamento
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem(
-        `k9:lead:${uuid}`,
-        JSON.stringify({
-          name: customerName,
-          email: customerEmail,
-          phone: customerPhone,
-        })
+    setLeadError("");
+    setIsSavingLead(true);
+    try {
+      const savedLeadId = await registerCheckoutLead(
+        { name: customerName.trim(), email: customerEmail.trim().toLowerCase(), phone: customerPhone.trim() },
+        Object.fromEntries(searchParams.entries()) as CheckoutAttribution,
       );
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(
+          `k9:lead:${uuid}`,
+          JSON.stringify({ name: customerName, email: customerEmail, phone: customerPhone }),
+        );
+      }
+      setLeadId(savedLeadId);
+      setFormSubmitted(true);
+    } catch (error) {
+      setLeadError(error instanceof Error ? error.message : "Não foi possível salvar seus dados.");
+    } finally {
+      setIsSavingLead(false);
     }
-    setFormSubmitted(true);
   };
 
   return (
     <div className="min-h-screen bg-[#FBF1E6] text-[#1E201F] font-sans antialiased pb-16">
       {/* 1. Header estilo SmartDog */}
-      <header className="bg-[#F29A52] text-white py-3 px-4 text-center font-bold text-sm tracking-wide shadow-xs flex items-center justify-center gap-2">
-        <ShieldCheck className="w-4 h-4 text-white" />
-        <span>Compra Segura e Rápida</span>
+      <header className="bg-[#F29A52] px-4 py-3 text-center text-sm font-bold tracking-wide text-white shadow-xs">
+        <span>Identificação da sua compra SmartDog</span>
       </header>
 
       {/* 2. Container Central */}
@@ -166,7 +175,6 @@ function SmartDogCheckoutInner() {
                 </label>
                 <input
                   type="tel"
-                  required
                   placeholder="(11) 99999-9999"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(formatPhone(e.target.value))}
@@ -174,15 +182,16 @@ function SmartDogCheckoutInner() {
                     errors.phone ? "border-red-400 bg-red-50/20" : "border-gray-200 bg-white"
                   }`}
                 />
-                {errors.phone && <p className="text-xs text-red-500 mt-1">{errors.phone}</p>}
               </div>
 
               <button
                 type="submit"
+                disabled={isSavingLead}
                 className="w-full mt-2 py-3.5 rounded-xl bg-black text-white font-extrabold text-sm uppercase tracking-wider hover:bg-neutral-800 transition shadow-sm cursor-pointer"
               >
-                Continuar para o Pagamento
+                {isSavingLead ? "Salvando dados..." : "Continuar para o Pagamento"}
               </button>
+              {leadError && <p role="alert" className="text-xs text-red-600">{leadError}</p>}
             </form>
           ) : (
             <div className="bg-gray-50 rounded-2xl p-3 border border-gray-100 flex items-center justify-between text-xs">
@@ -192,7 +201,7 @@ function SmartDogCheckoutInner() {
               </div>
               <button
                 type="button"
-                onClick={() => setFormSubmitted(false)}
+                onClick={() => { setFormSubmitted(false); setLeadId(null); }}
                 className="text-xs text-[#F29A52] font-bold underline cursor-pointer"
               >
                 Editar
@@ -219,14 +228,14 @@ function SmartDogCheckoutInner() {
               </span>
             </div>
             <div className="flex items-center justify-between text-xs text-gray-500 border-t border-gray-200/60 pt-2 mt-2">
-              <span>Total hoje com desconto</span>
+              <span>Pagamento único</span>
               <span className="font-bold text-[#137230]">
                 {formatBRL(selectedPlan.priceCents)}
               </span>
             </div>
             <p className="text-[11px] text-gray-500 mt-2 flex items-center gap-1 font-medium">
               <Sparkles className="w-3.5 h-3.5 text-[#F29A52]" />
-              Aprovação e liberação imediata via PIX
+              Pagamento único via Pix, sem renovação automática
             </p>
           </div>
 
@@ -235,11 +244,7 @@ function SmartDogCheckoutInner() {
             <div className="pt-2">
               <PixPayment
                 planId={planId}
-                lead={{
-                  name: customerName,
-                  email: customerEmail,
-                  phone: customerPhone,
-                }}
+                leadId={leadId!}
                 params={params}
                 queryString={queryString}
               />
@@ -251,19 +256,9 @@ function SmartDogCheckoutInner() {
           )}
         </section>
 
-        {/* Garantia e Segurança */}
-        <div className="text-center space-y-2 pt-2">
-          <p className="text-xs font-bold text-gray-700 flex items-center justify-center gap-1">
-            <ShieldCheck className="w-4 h-4 text-[#137230]" />
-            Compra 100% segura. Reembolso garantido em 7 dias.
-          </p>
-          <p className="text-[11px] text-gray-400 flex items-center justify-center gap-1">
-            <Lock className="w-3 h-3 text-gray-400" />
-            Você está em um ambiente seguro.
-          </p>
-          <p className="text-[10px] text-gray-400">
-            © 2026. Todos os direitos reservados.
-          </p>
+        <div className="space-y-2 pt-2 text-center text-xs text-gray-500">
+          <p>Compra única, sem renovação automática.</p>
+          <p className="text-[10px] text-gray-400">SmartDog 2026 © Todos os direitos reservados.</p>
         </div>
       </main>
     </div>
@@ -272,7 +267,7 @@ function SmartDogCheckoutInner() {
 
 export default function SmartDogCheckoutPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#FBF1E6] flex items-center justify-center font-bold text-gray-700">Carregando ambiente seguro...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-[#FBF1E6] flex items-center justify-center font-bold text-gray-700">Carregando checkout...</div>}>
       <SmartDogCheckoutInner />
     </Suspense>
   );

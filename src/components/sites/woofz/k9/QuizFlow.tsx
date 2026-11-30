@@ -7,6 +7,8 @@ import { ChevronLeft } from 'lucide-react';
 import { K9_FUNNEL, K9_UI } from '@/config/k9-funnel';
 import { buildVars, interpolate, pickParams, toQueryString, type AnswerValue } from '@/lib/k9/utils';
 import { QuizProvider, useQuiz } from './QuizContext';
+import { registerCheckoutLead } from '@/lib/k9/lead-client';
+import type { CheckoutAttribution } from '@/lib/k9/schemas';
 import { QuizStepRenderer } from './QuizStepRenderer';
 
 const noopSubscribe = () => () => {};
@@ -76,9 +78,20 @@ function QuizFlowInner() {
         }
       }
       const targetUrl = `${step.redirectTo ?? '/subscriptions_k9'}?${fullQuery}`;
-      router.replace(targetUrl);
+      const persistLeadThenContinue = async () => {
+        if (lead) {
+          try {
+            await registerCheckoutLead(lead, params as CheckoutAttribution);
+          } catch {
+            // O formulário continua disponível no checkout para nova tentativa;
+            // a navegação não inventa uma confirmação de persistência.
+          }
+        }
+        router.replace(targetUrl);
+      };
+      void persistLeadThenContinue();
     }
-  }, [step, params.uuid, vars.primaryPain, answers, lead, fullQuery, router]);
+  }, [step, params, params.uuid, vars.primaryPain, answers, lead, fullQuery, router]);
 
   const progressText = interpolate(K9_UI.progressLabel, {
     step: String(step.stepNumber),

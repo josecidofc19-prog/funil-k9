@@ -34,7 +34,6 @@ export interface QuizStep {
 export interface QuizFunnelConfig {
   funnelId: string;
   currency: string;
-  discountTimerSeconds: number;
   steps: QuizStep[];
 }
 
@@ -43,7 +42,6 @@ export interface QuizFunnelConfig {
  */
 export interface K9FunnelConfig extends QuizFunnelConfig {
   totalSteps: number;
-  usdToBrlRate: number;
 }
 
 /**
@@ -58,13 +56,13 @@ export const K9_UI = {
   invalidPhone: 'Telefone inválido',
   orWhatsapp: 'Prefiro receber pelo WhatsApp',
   orEmail: 'Prefiro receber por e-mail',
-  leadConsent: 'Prometemos não enviar spam. Seus dados estão protegidos.',
+  leadConsent: 'Seus dados serão usados para identificar o cadastro e a compra.',
   progressLabel: 'Etapa {step} de {total}',
   thanksTitle: 'Obrigado!',
-  thanksBody: 'Seu plano personalizado de treino K9 está a caminho.',
+  thanksBody: 'Seu pagamento foi confirmado. As instruções de acesso serão disponibilizadas quando a entrega do conteúdo estiver ativada.',
   thanksBack: 'Voltar ao início',
   thanksPendingTitle: 'Aguardando confirmação do pagamento',
-  thanksPendingBody: 'Seu pagamento ainda está sendo processado. Assim que for confirmado pelo banco, o acesso será liberado.',
+  thanksPendingBody: 'Ainda não recebemos uma confirmação válida do provedor de pagamento. Confira o status da cobrança antes de tentar pagar novamente.',
   thanksReturnToPay: 'Voltar para a página de pagamento',
   fallbackDog: 'seu cão',
   fallbackPain: 'comportamento',
@@ -72,8 +70,8 @@ export const K9_UI = {
   errContact: 'Preencha ao menos e-mail ou WhatsApp.',
   errEmail: 'E-mail inválido.',
   errPhone: 'Informe um WhatsApp válido com DDD.',
-  loadingDone: 'Plano preparado com sucesso!',
-  leadPrivacy: 'Seus dados estão protegidos. Não enviamos spam.',
+  loadingDone: 'Etapa concluída.',
+  leadPrivacy: 'Os dados informados serão usados para identificar seu cadastro durante a compra.',
   checkoutTitle: 'Pagamento',
   close: 'Fechar',
   totalToday: 'Total de hoje',
@@ -98,9 +96,7 @@ const p = (step: number) => Math.round((step / 12) * 100);
 export const K9_FUNNEL: K9FunnelConfig = {
   funnelId: 'k9-lead-quiz',
   currency: 'BRL',
-  discountTimerSeconds: 600, // 10 minutos
   totalSteps: 12,
-  usdToBrlRate: 5.5, // Decisão centralizada: 1 USD = 5.50 BRL
   steps: [
     {
       id: 'life-stage',
@@ -152,13 +148,8 @@ export const K9_FUNNEL: K9FunnelConfig = {
       type: 'interstitial',
       progress: p(4),
       badge: 'Metodologia K9',
-      title: 'Cães aprendem 3x mais rápido com reforço positivo estruturado',
-      subtitle: 'Sem broncas ou punições: construímos cooperação voluntária através de estímulos claros e repetição previsível.',
-      highlightStats: [
-        { label: 'Retenção', value: '3x maior' },
-        { label: 'Resultados', value: '14 dias' },
-        { label: 'Eficácia', value: '94%' },
-      ],
+      title: 'O reforço positivo ajuda a orientar o aprendizado do cão',
+      subtitle: 'Use recompensas, sinais claros e repetição consistente para ensinar comportamentos desejados, respeitando o ritmo de cada cão.',
       ctaLabel: 'Continuar',
     },
     {
@@ -206,8 +197,8 @@ export const K9_FUNNEL: K9FunnelConfig = {
       type: 'interstitial',
       progress: p(8),
       badge: 'Projeção',
-      title: 'Sua curva estimada de evolução em 28 dias',
-      subtitle: 'Estimativa baseada nas suas respostas. Resultados variam de cão para cão.',
+      title: 'Uma sugestão de progressão para as próximas semanas',
+      subtitle: 'A sequência é apenas uma referência de organização. Ajuste o ritmo conforme a resposta e o bem-estar do seu cão.',
       highlightStats: [
         { label: 'Semana 1', value: 'Foco' },
         { label: 'Semana 2', value: 'Comandos' },
@@ -230,17 +221,17 @@ export const K9_FUNNEL: K9FunnelConfig = {
       stepNumber: 10,
       type: 'loading-checklist',
       progress: p(10),
-      title: 'Montando o plano personalizado para {dogName}...',
-      checklistItems: ['Analisando perfil', 'Mapeando gatilhos', 'Montando treinos', 'Ajustando à sua rotina'],
+      title: 'Reunindo as respostas do perfil de {dogName}...',
+      checklistItems: ['Reunindo as respostas', 'Identificando os desafios selecionados', 'Conferindo o tempo diário informado', 'Preparando a próxima etapa'],
     },
     {
       id: 'lead',
       stepNumber: 11,
       type: 'lead-capture',
       progress: p(11),
-      title: 'Onde devemos enviar o guia resumido e o plano de {dogName}?',
-      subtitle: 'Preencha ao menos um contato.',
-      ctaLabel: 'Ver meu plano',
+      title: 'Identifique o perfil de {dogName} para continuar',
+      subtitle: 'Informe seu nome e ao menos um canal de contato para seguir ao checkout.',
+      ctaLabel: 'Continuar para as opções',
       options: [
         { id: 'name', label: 'Seu nome', icon: 'User' },
         { id: 'email', label: 'Seu melhor e-mail', icon: 'Mail' },
@@ -258,4 +249,4 @@ export const K9_FUNNEL: K9FunnelConfig = {
   ],
 };
 
-export const QUERY_PARAM_KEYS = ['cohort', 'lang', 'printable_pdf', 'uuid'] as const;
+export const QUERY_PARAM_KEYS = ['cohort', 'lang', 'printable_pdf', 'uuid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid'] as const;

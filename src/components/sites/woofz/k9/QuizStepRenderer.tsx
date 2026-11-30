@@ -145,44 +145,19 @@ function Interstitial({ step, onNext }: Props) {
 
 function ChartInterstitial({ step, onNext }: Props) {
   const stats = step.highlightStats ?? [];
-  const [drawn, setDrawn] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setDrawn(true), 80);
-    return () => clearTimeout(t);
-  }, []);
-  const xs = [40, 125, 210, 295];
-  const ys = [140, 105, 65, 28];
-  const d = xs.map((x, i) => `${i === 0 ? 'M' : 'L'}${x} ${ys[i]}`).join(' ');
   return (
     <>
-      <figure className="rounded-3xl bg-[#F8FAF7] p-4">
-        <svg viewBox="0 0 340 200" role="img" aria-label={stats.map((s) => `${s.label}: ${s.value}`).join(', ')} className="w-full">
-          <line x1="20" y1="165" x2="325" y2="165" stroke="#d6d6d6" strokeWidth="1" />
-          <path
-            d={d}
-            fill="none"
-            stroke="#137230"
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            pathLength={1}
-            strokeDasharray={1}
-            strokeDashoffset={drawn ? 0 : 1}
-            style={{ transition: 'stroke-dashoffset 1.4s ease-out' }}
-          />
-          {xs.map((x, i) => (
-            <g key={stats[i]?.label ?? i} style={{ opacity: drawn ? 1 : 0, transition: `opacity .4s ease ${0.3 + i * 0.35}s` }}>
-              <circle cx={x} cy={ys[i]} r="6" fill="#fff" stroke="#137230" strokeWidth="3" />
-              <text x={x} y={ys[i] - 14} textAnchor="middle" fontSize="11" fontWeight="700" fill="#1E201F">
-                {stats[i]?.value}
-              </text>
-              <text x={x} y="185" textAnchor="middle" fontSize="11" fill="#4A3532">
-                {stats[i]?.label}
-              </text>
-            </g>
-          ))}
-        </svg>
-      </figure>
+      <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Sugestão de etapas de treino">
+        {stats.map((item, index) => (
+          <li key={item.label} className="rounded-2xl border border-emerald-100 bg-[#F8FAF7] p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-[#137230]">Etapa {index + 1} · {item.label}</p>
+            <p className="mt-1 text-sm font-bold text-[#1E201F]">{item.value}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="text-center text-xs text-[#4A3532]/70">
+        Esta sequência é uma referência geral de organização, não uma previsão de resultados ou prazo de aprendizagem.
+      </p>
       <button type="button" className={btnPrimary} onClick={onNext}>
         {step.ctaLabel ?? K9_UI.continue}
       </button>

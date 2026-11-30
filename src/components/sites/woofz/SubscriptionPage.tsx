@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useSyncExternalStore } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { PLANS, PlanOption, TRAINERS, TESTIMONIALS } from "./types";
+import { PLANS, PlanOption } from "./types";
 import { CheckoutModal } from "./CheckoutModal";
-import { Star, ShieldCheck, Lock, Mail, ArrowRight, Check, Sparkles, AlertTriangle, Target } from "lucide-react";
+import { ShieldCheck, ArrowRight, Sparkles, AlertTriangle, Target } from "lucide-react";
 
 interface PersonalizedData {
   dogName: string;
@@ -21,11 +22,11 @@ const noopSubscribe = () => () => {};
 function getStoredDogInfo(uuid: string): PersonalizedData {
   const fallback: PersonalizedData = {
     dogName: "seu cão",
-    lifeStage: "Jovem",
-    size: "Médio",
-    pains: ["Puxar a guia", "Latidos excessivos"],
-    trainingTime: "15 min/dia",
-    commands: "Comandos básicos",
+    lifeStage: "Não informado",
+    size: "Não informado",
+    pains: ["A definir após avaliação"],
+    trainingTime: "Não informado",
+    commands: "Não informado",
   };
   if (typeof window === "undefined") return fallback;
   try {
@@ -42,14 +43,14 @@ function getStoredDogInfo(uuid: string): PersonalizedData {
       adult: "Adulto (2 a 7 anos)",
       senior: "Sênior (+7 anos)",
     };
-    const stage = typeof ans["life-stage"] === "string" ? stageMap[ans["life-stage"]] || ans["life-stage"] : "Jovem";
+    const stage = typeof ans["life-stage"] === "string" ? stageMap[ans["life-stage"]] || ans["life-stage"] : "Não informado";
 
     const sizeMap: Record<string, string> = {
       small: "Pequeno (até 10kg)",
       medium: "Médio (10 a 25kg)",
       large: "Grande (+25kg)",
     };
-    const size = typeof ans["size"] === "string" ? sizeMap[ans["size"]] || ans["size"] : "Médio";
+    const size = typeof ans["size"] === "string" ? sizeMap[ans["size"]] || ans["size"] : "Não informado";
 
     const painMap: Record<string, string> = {
       "leash-pulling": "Puxar a guia",
@@ -62,18 +63,27 @@ function getStoredDogInfo(uuid: string): PersonalizedData {
     const rawPains = ans["pains"] || ans["behaviors"] || [];
     const pains = Array.isArray(rawPains)
       ? rawPains.map((p: string) => painMap[p] || p)
-      : ["Latidos excessivos", "Puxar a guia"];
+      : ["A definir após avaliação"];
 
     const timeVal = ans["time"];
-    const trainingTime = timeVal ? `${timeVal} min/dia` : "15 min/dia";
+    const trainingTime = ({
+      '10': '10 min/dia',
+      '15-20': '15–20 min/dia',
+      '30': '30+ min/dia',
+    } as Record<string, string>)[String(timeVal)] || "Não informado";
 
     return {
       dogName,
       lifeStage: stage,
       size,
-      pains: pains.length > 0 ? pains : ["Puxar a guia", "Latidos excessivos"],
+      pains: pains.length > 0 ? pains : ["A definir após avaliação"],
       trainingTime,
-      commands: ans["commands"] ? "Iniciante a Intermediário" : "Iniciante",
+      commands: ({
+        none: "Ainda não executa comandos",
+        "sit-stay": "Senta e fica",
+        "basic-street-fail": "Comandos básicos; dificuldade na rua",
+        "inside-only": "Obedece melhor dentro de casa",
+      } as Record<string, string>)[String(ans["commands"])] || "Não informado",
     };
   } catch {
     return fallback;
@@ -84,7 +94,6 @@ export const SubscriptionPage: React.FC = () => {
   const [selectedPlan, setSelectedPlan] = useState<PlanOption>(PLANS[1]);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [activeTrainerIndex, setActiveTrainerIndex] = useState(0);
 
   const searchParams = useSearchParams();
   const uuid = searchParams ? searchParams.get("uuid") ?? "default" : "default";
@@ -93,46 +102,14 @@ export const SubscriptionPage: React.FC = () => {
   const isClient = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const dogInfo = isClient ? getStoredDogInfo(uuid) : {
     dogName: "seu cão",
-    lifeStage: "Jovem",
-    size: "Médio",
-    pains: ["Puxar a guia", "Latidos excessivos"],
-    trainingTime: "15 min/dia",
-    commands: "Comandos básicos",
+    lifeStage: "Não informado",
+    size: "Não informado",
+    pains: ["A definir após avaliação"],
+    trainingTime: "Não informado",
+    commands: "Não informado",
   };
 
-  // Temporizador persistente no storage (não reinicia a cada F5)
-  const [timeLeft, setTimeLeft] = useState(600);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const TIMER_KEY = `k9_offer_expires_${uuid}`;
-    let expiry = Number(localStorage.getItem(TIMER_KEY));
-    const now = Date.now();
-
-    if (!expiry || expiry < now) {
-      expiry = now + 10 * 60 * 1000; // 10 minutos a partir de agora
-      localStorage.setItem(TIMER_KEY, String(expiry));
-    }
-
-    const updateTimer = () => {
-      const remaining = Math.max(0, Math.floor((expiry - Date.now()) / 1000));
-      setTimeLeft(remaining);
-    };
-
-    updateTimer();
-    const interval = setInterval(updateTimer, 1000);
-    return () => clearInterval(interval);
-  }, [uuid]);
-
-  const formatTimer = (seconds: number) => {
-    const m = Math.floor(seconds / 60)
-      .toString()
-      .padStart(2, "0");
-    const s = (seconds % 60).toString().padStart(2, "0");
-    return { m, s, formatted: `${m}:${s}` };
-  };
-
-  const { formatted: timerString } = formatTimer(timeLeft);
 
   const scrollToPlans = () => {
     const el = document.getElementById("choose-my-plan");
@@ -143,19 +120,15 @@ export const SubscriptionPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-white text-[#4A3532] font-sans antialiased pb-16">
-      {/* 1. Top Sticky Countdown Bar */}
-      <div className="sticky top-0 z-40 bg-[#137230] text-white px-4 py-2.5 shadow-md flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="font-mono font-black text-lg sm:text-xl tracking-wider bg-black/20 px-2 py-0.5 rounded-md">
-            {timerString}
-          </span>
-          <span className="text-xs sm:text-sm font-medium">A oferta de boas-vindas expira em</span>
-        </div>
+      {/* Barra fixa sem cronômetro artificial. */}
+      <div className="sticky top-0 z-40 flex items-center justify-between bg-[#137230] px-4 py-2.5 text-white shadow-md">
+        <span className="text-xs font-semibold sm:text-sm">Seu resumo de treino está pronto</span>
         <button
+          type="button"
           onClick={scrollToPlans}
-          className="bg-white text-[#137230] font-extrabold text-xs sm:text-sm px-3.5 py-1.5 rounded-lg hover:bg-emerald-50 transition-colors uppercase tracking-wider shadow-xs cursor-pointer"
+          className="cursor-pointer rounded-lg bg-white px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#137230] shadow-xs transition-colors hover:bg-emerald-50 sm:text-sm"
         >
-          Obter agora
+          Ver planos
         </button>
       </div>
 
@@ -176,7 +149,7 @@ export const SubscriptionPage: React.FC = () => {
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-            <ShieldCheck className="w-4 h-4 text-[#137230]" /> Plano Oficial K9
+            <ShieldCheck className="w-4 h-4 text-[#137230]" /> Plano SmartDog
           </div>
         </header>
 
@@ -203,16 +176,16 @@ export const SubscriptionPage: React.FC = () => {
               <div className="relative w-28 h-28 sm:w-36 sm:h-36 mb-2">
                 <Image
                   src="/sites/woofz/images/intermediate.png"
-                  alt="Nível atual do cão"
+                  alt="Ilustração do ponto de partida do treino"
                   fill
                   className="object-contain"
                   priority
                 />
               </div>
-              <h4 className="text-xs font-medium text-gray-500">A disciplina do seu cão</h4>
-              <p className="text-sm font-bold text-amber-700 mb-1">Baixo</p>
-              <h4 className="text-xs font-medium text-gray-500">Nível de treino</h4>
-              <p className="text-sm font-bold text-gray-800">Iniciante</p>
+              <h4 className="text-xs font-medium text-gray-500">Ponto de partida informado</h4>
+              <p className="text-sm font-bold text-amber-700 mb-1">{dogInfo.commands}</p>
+              <h4 className="text-xs font-medium text-gray-500">Principais desafios</h4>
+              <p className="text-sm font-bold text-gray-800">{dogInfo.pains.join(", ")}</p>
             </div>
 
             {/* Central Arrow */}
@@ -230,16 +203,16 @@ export const SubscriptionPage: React.FC = () => {
               <div className="relative w-28 h-28 sm:w-36 sm:h-36 mb-2">
                 <Image
                   src="/sites/woofz/images/advanced.png"
-                  alt="Objetivo de treino do cão"
+                  alt="Ilustração de um objetivo de treino"
                   fill
                   className="object-contain"
                   priority
                 />
               </div>
-              <h4 className="text-xs font-medium text-gray-500">A disciplina do seu cão</h4>
-              <p className="text-sm font-bold text-[#137230] mb-1">Alto</p>
-              <h4 className="text-xs font-medium text-gray-500">Nível de treino</h4>
-              <p className="text-sm font-bold text-gray-800">Controlo diário</p>
+              <h4 className="text-xs font-medium text-gray-500">Rotina informada</h4>
+              <p className="text-sm font-bold text-[#137230] mb-1">{dogInfo.trainingTime}</p>
+              <h4 className="text-xs font-medium text-gray-500">Próximo objetivo</h4>
+              <p className="text-sm font-bold text-gray-800">Treino gradual e consistente</p>
             </div>
           </div>
 
@@ -252,12 +225,12 @@ export const SubscriptionPage: React.FC = () => {
         <section className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4">
           <div className="flex items-center justify-center gap-2 mb-1">
             <span className="bg-emerald-100 text-[#137230] text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" /> Plano Individual K9
+              <Sparkles className="w-3.5 h-3.5" /> Resumo do perfil do cão
             </span>
           </div>
 
           <h2 className="text-xl sm:text-2xl font-black text-[#1E201F] text-center leading-tight">
-            O plano personalizado para <span className="text-[#137230]">{dogInfo.dogName}</span> está pronto!
+            As respostas sobre <span className="text-[#137230]">{dogInfo.dogName}</span> ajudam a orientar o treino
           </h2>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center">
@@ -283,7 +256,7 @@ export const SubscriptionPage: React.FC = () => {
             <div className="bg-emerald-50/60 border border-emerald-100 rounded-2xl p-4 flex flex-col justify-between">
               <div>
                 <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1 flex items-center gap-1">
-                  <Target className="w-3.5 h-3.5 text-[#137230]" /> Objetivo do Treinamento:
+                  <Target className="w-3.5 h-3.5 text-[#137230]" /> Objetivo geral de treino:
                 </h4>
                 <p className="text-sm font-bold text-[#1E201F]">
                   Cão focado, obediente e calmo na guia e em casa
@@ -304,7 +277,7 @@ export const SubscriptionPage: React.FC = () => {
                 </p>
               </div>
               <span className="text-xs text-amber-800 font-semibold mt-2">
-                Módulos direcionados para essas causas
+                Temas selecionados a partir das suas respostas
               </span>
             </div>
           </div>
@@ -316,25 +289,12 @@ export const SubscriptionPage: React.FC = () => {
             Escolha seu plano
           </h3>
 
-          {/* Promo code countdown box */}
-          <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-[#137230] text-white flex items-center justify-center font-bold text-sm">
-                %
-              </div>
-              <div>
-                <h4 className="text-xs sm:text-sm font-bold text-[#1E201F]">
-                  O seu código promocional foi aplicado
-                </h4>
-                <span className="inline-flex items-center gap-1 text-xs font-black text-[#137230]">
-                  <Check className="w-3.5 h-3.5" /> special61_nov26
-                </span>
-              </div>
-            </div>
-
-            <div className="text-right">
-              <span className="font-mono font-black text-lg text-emerald-800">{timerString}</span>
-              <p className="text-[10px] text-gray-500">minutos : segundos</p>
+          {/* Condições de compra */}
+          <div className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#137230] text-sm font-bold text-white">✓</div>
+            <div>
+              <h4 className="text-sm font-bold text-[#1E201F]">Pagamento único</h4>
+              <p className="text-xs text-gray-600">Sem renovação automática ou cobranças futuras.</p>
             </div>
           </div>
 
@@ -343,10 +303,12 @@ export const SubscriptionPage: React.FC = () => {
             {PLANS.map((plan) => {
               const isSelected = selectedPlan.id === plan.id;
               return (
-                <div
+                <button
+                  type="button"
                   key={plan.id}
                   onClick={() => setSelectedPlan(plan)}
-                  className={`relative p-4 rounded-2xl border-2 transition-all cursor-pointer select-none ${
+                  aria-pressed={isSelected}
+                  className={`relative w-full p-4 text-left rounded-2xl border-2 transition-all cursor-pointer select-none ${
                     isSelected
                       ? "border-[#137230] bg-emerald-50/30 shadow-md ring-2 ring-emerald-500/10"
                       : "border-gray-200 bg-white hover:border-gray-300"
@@ -376,21 +338,18 @@ export const SubscriptionPage: React.FC = () => {
                           <p className="text-xs text-gray-500">{plan.subtitle}</p>
                         )}
                         <p className="text-xs font-semibold text-emerald-700 mt-0.5">
-                          {plan.promoLabel}
+                          {plan.accessLabel}
                         </p>
                       </div>
                     </div>
 
                     <div className="text-right">
                       <div className="text-lg sm:text-xl font-black text-[#1E201F]">
-                        {plan.promoPrice}
-                      </div>
-                      <div className="text-xs text-gray-400 line-through">
-                        {plan.originalPrice}
+                        {plan.priceLabel}
                       </div>
                     </div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -404,16 +363,8 @@ export const SubscriptionPage: React.FC = () => {
                 onChange={(e) => setAgreedToTerms(e.target.checked)}
                 className="mt-1 h-4 w-4 rounded border-gray-300 text-[#137230] focus:ring-emerald-500 cursor-pointer"
               />
-              <p className="text-xs text-gray-500 leading-relaxed">
-                Ao assinalar esta caixa, concordo com os{" "}
-                <a href="https://www.woofz.com/terms-of-use/" className="underline font-semibold text-gray-700" target="_blank" rel="noreferrer">
-                  Termos de Utilização
-                </a>
-                , a{" "}
-                <a href="https://www.woofz.com/privacy-policy/" className="underline font-semibold text-gray-700" target="_blank" rel="noreferrer">
-                  Política de Privacidade
-                </a>{" "}
-                e os Termos de Subscrição. Compreendo que esta subscrição é renovada automaticamente. Hoje será cobrado o valor promocional de <strong>{selectedPlan.promoPrice}</strong>.
+              <p className="text-xs leading-relaxed text-gray-600">
+                Confirmo que estou comprando o acesso por <strong>{selectedPlan.periodText}</strong> pelo valor total de <strong>{selectedPlan.priceLabel}</strong>. Esta é uma compra única, sem renovação automática. Concordo com os <Link href="/termos-de-uso" target="_blank" className="underline text-emerald-800 hover:text-emerald-950 font-semibold">Termos de Uso</Link> e a <Link href="/politica-de-privacidade" target="_blank" className="underline text-emerald-800 hover:text-emerald-950 font-semibold">Política de Privacidade</Link>.
               </p>
             </label>
 
@@ -423,36 +374,9 @@ export const SubscriptionPage: React.FC = () => {
               disabled={!agreedToTerms}
               className="w-full mt-4 py-4 px-6 rounded-2xl bg-[#137230] text-white font-black text-lg hover:bg-emerald-800 active:scale-[0.99] transition-all shadow-xl shadow-emerald-900/15 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span>Assinar</span>
+              <span>Comprar agora</span>
               <ArrowRight className="w-5 h-5" />
             </button>
-          </div>
-        </section>
-
-        {/* 5. Social Proof Metrics */}
-        <section className="bg-gray-50 rounded-3xl p-6 border border-gray-100 text-center space-y-4">
-          <div>
-            <p className="text-3xl font-black text-[#137230]">12+ milhões</p>
-            <p className="text-sm font-semibold text-gray-600">donos de cães a transformar o comportamento dos seus cães</p>
-          </div>
-
-          <div className="flex items-center justify-center gap-6 pt-2 border-t border-gray-200/60">
-            <div className="text-left">
-              <div className="flex items-center gap-1 text-amber-500">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                ))}
-              </div>
-              <p className="text-base font-extrabold text-[#1E201F] mt-0.5">
-                4.6 <span className="text-xs font-normal text-gray-500">de 5</span>
-              </p>
-            </div>
-
-            <div className="text-xs text-gray-500 border-l border-gray-200 pl-4 text-left">
-              <span className="font-bold text-gray-800">Google Play</span> &amp;{" "}
-              <span className="font-bold text-gray-800">App Store</span>
-              <p className="text-[11px] text-gray-400">+531,000 avaliações de 5 estrelas</p>
-            </div>
           </div>
         </section>
 
@@ -471,7 +395,7 @@ export const SubscriptionPage: React.FC = () => {
               🐕🌳 Construa disciplina real e obediência confiável
             </h2>
             <p className="text-sm text-gray-600 mt-2">
-              Transforme passeios estressantes em momentos calmos, de cumplicidade e total controle através de passos diários de 15 minutos.
+              Trabalhe a convivência e os passeios com atividades graduais, respeitando o ritmo do seu cão.
             </p>
           </div>
         </section>
@@ -486,28 +410,28 @@ export const SubscriptionPage: React.FC = () => {
             {[
               {
                 img: "/sites/woofz/images/subscription_k9_item1.png",
-                title: "Desafio personalizado de disciplina K9",
-                desc: "Plano adaptado à idade, raça e aos gatilhos específicos do seu cão."
+                title: "Resumo de treino organizado por etapas",
+                desc: "Organização baseada nas respostas e nos desafios informados no questionário."
               },
               {
                 img: "/sites/woofz/images/subscription_k9_item7.png",
-                title: "Lições curtas (15 min/dia)",
-                desc: "Treino prático que cabe facilmente na sua rotina diária."
+                title: "Sessões ajustadas à sua rotina",
+                desc: "Sugestões de atividades conforme o tempo diário informado no questionário."
               },
               {
                 img: "/sites/woofz/images/subscription_k9_item3.png",
-                title: "Guia passo a passo em vídeo e texto",
-                desc: "Instruções claras para cada comando, sem ambiguidades."
+                title: "Orientações passo a passo",
+                desc: "Instruções organizadas para facilitar a prática dos exercícios."
               },
               {
                 img: "/sites/woofz/images/subscription_k9_item4.png",
                 title: "Reatividade e controlo de impulsos",
-                desc: "Técnicas comprovadas para lidar com latidos e puxões de trela."
+                desc: "Orientações para trabalhar latidos, passeios e outros comportamentos do dia a dia."
               },
               {
                 img: "/sites/woofz/images/subscription_k9_item8.png",
-                title: "500+ lições de comportamento e obediência",
-                desc: "Acesso a uma biblioteca completa de cursos e truques divertidos."
+                title: "Orientações de comportamento e obediência",
+                desc: "Conteúdo prático para apoiar a rotina de treino do seu cão."
               }
             ].map((item, idx) => (
               <div
@@ -533,98 +457,6 @@ export const SubscriptionPage: React.FC = () => {
           </div>
         </section>
 
-        {/* 8. Trainers Section */}
-        <section className="space-y-4 pt-4">
-          <div className="text-center">
-            <h2 className="text-2xl font-black text-[#1E201F]">
-              Treine com especialistas profissionais em cães
-            </h2>
-            <p className="text-xs sm:text-sm text-gray-600 mt-1">
-              Aceda a métodos comprovados e passos diários simples para corrigir o comportamento e construir um cão calmo e bem comportado.
-            </p>
-          </div>
-
-          {/* Trainer Card */}
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm">
-            <div className="flex flex-col sm:flex-row items-center gap-5 mb-4 text-center sm:text-left">
-              <div className="relative w-24 h-24 rounded-full overflow-hidden border-2 border-emerald-500 shrink-0 shadow-md">
-                <Image
-                  src={TRAINERS[activeTrainerIndex].imgSrc}
-                  alt={TRAINERS[activeTrainerIndex].name}
-                  fill
-                  className="object-cover"
-                />
-              </div>
-              <div>
-                <h3 className="text-lg font-black text-[#1E201F]">
-                  {TRAINERS[activeTrainerIndex].name}
-                </h3>
-                <p className="text-xs font-bold text-[#137230]">
-                  {TRAINERS[activeTrainerIndex].credentials}
-                </p>
-              </div>
-            </div>
-
-            <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-              {TRAINERS[activeTrainerIndex].bio}
-            </p>
-
-            {/* Trainer Carousel Dots */}
-            <div className="flex items-center justify-center gap-2 mt-5">
-              {TRAINERS.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setActiveTrainerIndex(i)}
-                  className={`h-2.5 rounded-full transition-all cursor-pointer ${
-                    activeTrainerIndex === i
-                      ? "w-7 bg-[#137230]"
-                      : "w-2.5 bg-gray-300 hover:bg-gray-400"
-                  }`}
-                  aria-label={`Ver treinador ${i + 1}`}
-                />
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 9. Testimonials Carousel */}
-        <section className="space-y-4 pt-4">
-          <h3 className="text-2xl font-extrabold text-[#1E201F] text-center">
-            Inspire-se em <strong className="text-[#137230]">nossos usuários</strong>
-          </h3>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {TESTIMONIALS.slice(0, 4).map((review, idx) => (
-              <div
-                key={idx}
-                className="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-sm text-[#1E201F]">{review.title}</span>
-                    <div className="flex text-amber-400">
-                      {[...Array(review.rating)].map((_, i) => (
-                        <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
-                      ))}
-                    </div>
-                  </div>
-                  <p className="text-xs text-gray-600 leading-relaxed italic">
-                    &ldquo;{review.text}&rdquo;
-                  </p>
-                </div>
-                <div className="flex items-center justify-between mt-3 pt-2 border-t border-gray-100 text-[11px] text-gray-400">
-                  <span>{review.author}</span>
-                  <span className="font-semibold">{review.source}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <p className="text-xs text-center text-gray-400">
-            Avaliações selecionadas de usuários da App Store e do Google Play
-          </p>
-        </section>
-
         {/* 10. Secondary CTA Section with dog image */}
         <section className="bg-emerald-50/50 rounded-3xl p-6 border border-emerald-100 text-center space-y-4">
           <div className="relative w-32 h-32 mx-auto">
@@ -641,7 +473,7 @@ export const SubscriptionPage: React.FC = () => {
               Comece a transformar o comportamento do seu cão hoje mesmo
             </h3>
             <p className="text-xs text-gray-600 mt-1 max-w-sm mx-auto">
-              Garanta o desconto de 61% de boas-vindas antes que o tempo expire.
+              Escolha o período de acesso e confira o valor total antes de continuar.
             </p>
           </div>
 
@@ -649,52 +481,24 @@ export const SubscriptionPage: React.FC = () => {
             onClick={() => setIsCheckoutOpen(true)}
             className="w-full max-w-sm mx-auto py-4 px-6 rounded-2xl bg-[#137230] text-white font-black text-lg hover:bg-emerald-800 transition-all shadow-lg shadow-emerald-900/10 flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>Assinar agora por {selectedPlan.promoPrice}</span>
+            <span>Comprar agora por {selectedPlan.priceLabel}</span>
             <ArrowRight className="w-5 h-5" />
           </button>
         </section>
 
-        {/* 11. Security and Trust Section */}
-        <footer className="pt-6 border-t border-gray-200/60 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-gray-600">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="w-5 h-5 text-[#137230] shrink-0" />
-              <div>
-                <h4 className="font-bold text-gray-800 mb-0.5">Suas informações estão seguras</h4>
-                <p className="text-[11px] text-gray-500">Usamos suas informações apenas de acordo com nossa política de privacidade.</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5">
-              <Lock className="w-5 h-5 text-[#137230] shrink-0" />
-              <div>
-                <h4 className="font-bold text-gray-800 mb-0.5">Checkout seguro</h4>
-                <p className="text-[11px] text-gray-500">Informações criptografadas e transmitidas sob protocolo SSL de 256 bits.</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5">
-              <Mail className="w-5 h-5 text-[#137230] shrink-0" />
-              <div>
-                <h4 className="font-bold text-gray-800 mb-0.5">Ajuda e Suporte</h4>
-                <p className="text-[11px] text-gray-500">Dúvidas? Entre em contato pelo e-mail suporte@smartdog.com a qualquer momento.</p>
-              </div>
-            </div>
+        {/* Informações comerciais */}
+        <footer className="border-t border-gray-200/60 pt-6 text-center text-[11px] text-gray-500 space-y-2">
+          <p>Compra única, sem renovação automática. O valor total é exibido antes de continuar.</p>
+          <div className="flex items-center justify-center gap-4 text-xs font-medium">
+            <Link href="/termos-de-uso" className="text-gray-600 hover:text-emerald-800 underline">
+              Termos de Uso
+            </Link>
+            <span>•</span>
+            <Link href="/politica-de-privacidade" className="text-gray-600 hover:text-emerald-800 underline">
+              Política de Privacidade (LGPD)
+            </Link>
           </div>
-
-          <div className="text-center text-[11px] text-gray-400 pt-4 border-t border-gray-100">
-            <p>
-              Ao continuar, você concorda com os{" "}
-              <span className="underline cursor-pointer">
-                Termos de Uso
-              </span>{" "}
-              |{" "}
-              <span className="underline cursor-pointer">
-                Política de Privacidade
-              </span>
-            </p>
-            <p className="mt-1">SmartDog 2026 © Todos os direitos reservados.</p>
-          </div>
+          <p className="mt-2 text-gray-400">SmartDog 2026 © Todos os direitos reservados.</p>
         </footer>
       </main>
 

@@ -29,18 +29,46 @@ export const leadSchema = z
 
 export type LeadData = z.infer<typeof leadSchema>;
 
+// Para compra e entrega do produto, o e-mail é obrigatório.
+export const checkoutLeadSchema = z.object({
+  name: z.string().trim().min(2, K9_UI.errName).max(120),
+  email: z.string().trim().max(254).refine((value) => z.email().safeParse(value).success, K9_UI.errEmail),
+  phone: z.string().trim().optional().default('').refine((value) => {
+    if (!value) return true;
+    const length = digits(value).length;
+    return length >= 10 && length <= 13;
+  }, K9_UI.errPhone),
+});
+
+export type CheckoutLeadData = z.infer<typeof checkoutLeadSchema>;
+
+export const checkoutAttributionSchema = z.object({
+  uuid: z.string().max(128).optional(),
+  cohort: z.string().max(100).optional(),
+  lang: z.string().max(20).optional(),
+  printable_pdf: z.string().max(20).optional(),
+  utm_source: z.string().max(200).optional(),
+  utm_medium: z.string().max(200).optional(),
+  utm_campaign: z.string().max(200).optional(),
+  utm_term: z.string().max(200).optional(),
+  utm_content: z.string().max(200).optional(),
+  gclid: z.string().max(500).optional(),
+  fbclid: z.string().max(500).optional(),
+});
+
+export type CheckoutAttribution = z.infer<typeof checkoutAttributionSchema>;
+
+export const createLeadSchema = z.object({
+  // O quiz pode capturar e-mail ou WhatsApp; o checkout exige e-mail antes da cobrança.
+  lead: leadSchema,
+  params: checkoutAttributionSchema.default({}),
+});
+
 export const checkoutPixSchema = z.object({
   planId: z.string().min(1),
-  cupom: z.string().trim().optional(),
-  lead: leadSchema,
-  params: z
-    .object({
-      cohort: z.string().optional(),
-      lang: z.string().optional(),
-      printable_pdf: z.string().optional(),
-      uuid: z.string().optional(),
-    })
-    .default({}),
+  leadId: z.string().uuid(),
+  idempotencyKey: z.string().min(8).max(128),
+  params: checkoutAttributionSchema.default({}),
 });
 
 export const webhookSchema = z.object({
