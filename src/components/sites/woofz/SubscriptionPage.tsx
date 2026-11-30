@@ -161,13 +161,36 @@ export const SubscriptionPage: React.FC = () => {
 
       {/* Main Container */}
       <main className="max-w-xl mx-auto px-4 pt-6 space-y-8">
-        {/* Header Logo */}
+        {/* Header Logo SmartDog */}
         <header className="flex items-center justify-between py-2 border-b border-gray-100">
-          <span className="text-2xl font-black tracking-tight text-[#1E201F]">Woofz</span>
+          <div className="flex items-center gap-2">
+            <Image
+              src="/brand/smartdog/logo-avatar.jpg"
+              alt="SmartDog"
+              width={34}
+              height={34}
+              className="rounded-full"
+            />
+            <span className="text-2xl font-black tracking-tight text-[#1E201F]">
+              smart<span className="text-[#F29A52]">dog</span>
+            </span>
+          </div>
           <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
             <ShieldCheck className="w-4 h-4 text-[#137230]" /> Plano Oficial K9
           </div>
         </header>
+
+        {/* Banner SmartDog de Apoio Visual */}
+        <div className="relative w-full rounded-2xl overflow-hidden shadow-xs border border-orange-100">
+          <Image
+            src="/brand/smartdog/hero-banner.jpg"
+            alt="SmartDog - Um cão calmo e obediente começa aqui"
+            width={600}
+            height={200}
+            priority
+            className="w-full object-cover"
+          />
+        </div>
 
         {/* 2. Before & After Visual Comparison */}
         <section className="bg-gradient-to-b from-gray-50 to-white rounded-3xl p-5 border border-gray-100 shadow-xs">
@@ -653,8 +676,8 @@ export const SubscriptionPage: React.FC = () => {
             <div className="flex items-start gap-2.5">
               <Mail className="w-5 h-5 text-[#137230] shrink-0" />
               <div>
-                <h4 className="font-bold text-gray-800 mb-0.5">Ajuda</h4>
-                <p className="text-[11px] text-gray-500">Dúvidas? Entre em contato pelo e-mail support@woofz.com a qualquer momento.</p>
+                <h4 className="font-bold text-gray-800 mb-0.5">Ajuda e Suporte</h4>
+                <p className="text-[11px] text-gray-500">Dúvidas? Entre em contato pelo e-mail suporte@smartdog.com a qualquer momento.</p>
               </div>
             </div>
           </div>
@@ -662,15 +685,15 @@ export const SubscriptionPage: React.FC = () => {
           <div className="text-center text-[11px] text-gray-400 pt-4 border-t border-gray-100">
             <p>
               Ao continuar, você concorda com os{" "}
-              <a href="https://www.woofz.com/terms-of-use/" className="underline hover:text-gray-600" target="_blank" rel="noreferrer">
+              <span className="underline cursor-pointer">
                 Termos de Uso
-              </a>{" "}
+              </span>{" "}
               |{" "}
-              <a href="https://www.woofz.com/privacy-policy/" className="underline hover:text-gray-600" target="_blank" rel="noreferrer">
+              <span className="underline cursor-pointer">
                 Política de Privacidade
-              </a>
+              </span>
             </p>
-            <p className="mt-1">2026 © Todos os direitos reservados.</p>
+            <p className="mt-1">SmartDog 2026 © Todos os direitos reservados.</p>
           </div>
         </footer>
       </main>

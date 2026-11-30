@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { K9_FUNNEL, K9_UI } from '@/config/k9-funnel';
@@ -106,7 +107,18 @@ function QuizFlowInner() {
           >
             <ChevronLeft className="h-6 w-6" aria-hidden="true" />
           </button>
-          <span className="font-[Inter,sans-serif] text-xl font-black tracking-tight text-[#1E201F]">Woofz</span>
+          <div className="flex items-center gap-2">
+            <Image
+              src="/brand/smartdog/logo-avatar.jpg"
+              alt="SmartDog"
+              width={28}
+              height={28}
+              className="rounded-full"
+            />
+            <span className="font-[Inter,sans-serif] text-xl font-black tracking-tight text-[#1E201F]">
+              smart<span className="text-[#F29A52]">dog</span>
+            </span>
+          </div>
           <span className="w-9 text-right text-xs font-bold text-[#4A3532]/60" aria-hidden="true">
             {step.stepNumber}/{K9_FUNNEL.totalSteps}
           </span>

@@ -3,8 +3,8 @@ import type { Metadata } from 'next';
 import { QuizFlow } from '@/components/sites/woofz/k9/QuizFlow';
 
 export const metadata: Metadata = {
-  title: 'Woofz - Plano Personalizado de Treinamento K9',
-  description: 'Descubra o perfil comportamental do seu cão e monte um plano de treino positivo em 12 etapas.',
+  title: 'SmartDog - Plano Personalizado de Adestramento K9',
+  description: 'Um cão calmo e obediente começa aqui. Descubra o perfil do seu cão e monte um plano positivo.',
 };
 
 export default function HomePage() {

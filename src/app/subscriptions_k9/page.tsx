@@ -3,8 +3,8 @@ import { Metadata } from "next";
 import { SubscriptionPage } from "@/components/sites/woofz/SubscriptionPage";
 
 export const metadata: Metadata = {
-  title: "Woofz - Desafio Personalizado de Disciplina K9",
-  description: "Construa disciplina real e obediência confiável em 15 minutos por dia com treinadores certificados."
+  title: "SmartDog - Plano Personalizado de Adestramento",
+  description: "Um cão calmo e obediente começa aqui. Adestramento de cães com o método certo."
 };
 
 export default function SubscriptionsK9Route() {

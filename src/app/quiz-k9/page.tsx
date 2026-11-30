@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { QuizFlow } from '@/components/sites/woofz/k9/QuizFlow';
 
 export const metadata: Metadata = {
-  title: 'Woofz - Plano de treino K9',
+  title: 'SmartDog - Plano de Adestramento K9',
 };
 
 export default function QuizK9Page() {

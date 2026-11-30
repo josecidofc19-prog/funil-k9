@@ -92,7 +92,7 @@ const mockGateway: Gateway = {
       uuid,
       qrCodeBase64: fakeQrSvgBase64(paymentId),
       qrCodeMime: 'image/svg+xml',
-      copiaECola: `00020126MOCKTESTE5204000053039865406${(amountCents / 100).toFixed(2)}5802BR5910WOOFZTESTE6009SAOPAULO62070503***6304${paymentId.slice(-4).toUpperCase()}`,
+      copiaECola: `00020126MOCKTESTE5204000053039865406${(amountCents / 100).toFixed(2)}5802BR5910SMARTDOG6009SAOPAULO62070503***6304${paymentId.slice(-4).toUpperCase()}`,
     };
     store.set(paymentId, charge);
     return charge;

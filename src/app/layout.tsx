@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Woofz - Desafio Personalizado de Disciplina K9",
-  description: "Construa disciplina real e obediência confiável para o seu cão em 15 minutos por dia.",
+  title: "SmartDog - Adestramento de Cães | Método Cão Calmo e Obediente",
+  description: "Um cão calmo e obediente começa aqui. Adestramento de cães com o método certo e reforço positivo estruturado.",
   icons: {
-    icon: "/favicon.ico",
+    icon: "/brand/smartdog/logo-avatar.jpg",
   },
 };
 
